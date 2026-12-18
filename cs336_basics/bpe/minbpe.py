@@ -1,107 +1,107 @@
-from typing import Optional
-from base import Tokenizer
+import os
+import regex as re
+from pathlib import Path
+from collections import Counter
 
 
-def get_stats(ids: list[int], counts: Optional[dict[tuple[int, int], int]] = None) -> dict[tuple[int, int], int]:
+def get_pair_counts(pretoken_bytes: list[list[bytes]]) -> Counter[tuple[bytes, bytes]]:
     """
-    Given a list of integers, return a dictionary of counts of consecutive pairs
-    Example: [1, 2, 3, 1, 2] -> {(1, 2): 2, (2, 3): 1, (3, 1): 1}
-    Optionally allows to update an existing dictionary of counts
+    Function to take as input pretokens and return a pair-counter
     """
-    counts = {} if counts is None else counts
-    for pair in zip(ids, ids[1:]): # iterate consecutive elements
-        counts[pair] = counts.get(pair, 0) + 1
-    return counts
+    pair_counter = Counter()
+    for pretoken in pretoken_bytes:
+        pair_counter.update(zip(pretoken, pretoken[1:]))
+    return pair_counter
 
 
-def merge(ids: list[int], pair: tuple[int, int], idx: int) -> list[int]:
+def merge(pretoken_bytes: list[list[bytes]], pair: tuple[bytes, bytes], new_token: bytes) -> list[list[bytes]]:
     """
-    In the list of integers (ids), replace all consecutive occurrences
-    of pair with the new integer token idx and return a list (newids)
-    Example: ids=[1, 2, 3, 1, 2], pair=(1, 2), idx=4 -> [4, 3, 4]
+    Replace all occurrences of the pair of bytes with the new_token/merged byte
     """
-    newids = []
-    i = 0
-    while i < len(ids):
-        # if not at the very last position AND the pair matches, replace it
-        if ids[i] == pair[0] and i < len(ids) - 1 and ids[i+1] == pair[1]:
-            newids.append(idx)
-            i += 2
-        else:
-            newids.append(ids[i])
-            i += 1
-    return newids
+    new_pretoken_bytes: list[list[bytes]] = []
+
+    for pretoken in pretoken_bytes:
+        i = 0
+        merged_pretoken = []
+        pretoken_len = len(pretoken)
+        while i < pretoken_len:
+            if i + 1 < pretoken_len and pair[0] == pretoken[i] and pair[1] == pretoken[i+1]:
+                merged_pretoken.append(new_token)
+                i += 2
+            else:
+                merged_pretoken.append(pretoken[i])
+                i += 1
+        new_pretoken_bytes.append(merged_pretoken)
+
+    return new_pretoken_bytes
 
 
-class MinBPETokenizer(Tokenizer):
-    """
-    Minimal (byte-level) Byte Pair Encoding tokenizer.
-    source: https://github.com/karpathy/minbpe
+def run_train_bpe(
+        input_path: str | os.PathLike,
+        vocab_size: int,
+        special_tokens: list[str],
+        verbose: bool = False,
+) -> tuple[dict[int, bytes], list[tuple[bytes, bytes]]]:
 
-    Algorithmically follows along the GPT-2 tokenizer
+    # create vocab dictionary and merges list
+    if vocab_size <= 256:
+        raise ValueError(f"Initialised {vocab_size=}, has to be greater than 256")
+    num_merges = vocab_size - 256
+    vocab = {i: bytes([i]) for i in range(256)}
+    for i, special_token in enumerate(special_tokens):
+        special_token_id = i + vocab_size
+        vocab[special_token_id] = special_token.encode("utf-8")
+    merges = []
 
-    But:
-    - Does not handle the regular expression splitting pattern.
-    - Does not handle any special tokens.
+    # naive method load entire text corpus to memory
+    text = open(input_path, "r", encoding="utf-8").read()
+    text = text.replace('<|endoftext|>', "")
 
-    To be used as a baseline tokenizer.
-    """
+    # naive pretokenisation, sequential + everything in memory
+    PAT = r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""
+    compiled_pattern = re.compile(PAT)
+    pretokens: list[str] = re.findall(compiled_pattern, text)
+    pretoken_bytes: list[list[bytes]] = []
+    for word in pretokens:
+        word_bytes = word.encode("utf-8")
+        pretoken_bytes.append([word_bytes[i:i+1] for i in range(len(word))])
 
-    def __init__(self):
-        super().__init__()
+    # bpe algorithm
+    for i in range(num_merges):
+        # get adjacent byte-pair counts
+        pair_counts = get_pair_counts(pretoken_bytes=pretoken_bytes)
 
-    def train(self, text, vocab_size, verbose=False):
-        assert vocab_size >= 256
-        num_merges = vocab_size - 256
+        # byte-pair with max pair frequence with
+        # deterministic tie-breaks using greatest lexicographical pair
+        maxfreq_pair, maxfreq = max(
+            pair_counts.items(),
+            key=lambda pair: (pair[1], pair[0])
+        )
 
-        # input text preprocessing
-        text_bytes = text.encode("utf-8") # raw bytes
-        ids = list(text_bytes) # list of integers in range 0..255
+        # mint a new token
+        merges.append(maxfreq_pair)
+        new_token: bytes = maxfreq_pair[0] + maxfreq_pair[1]
+        new_token_id: int = i + 256
+        vocab[new_token_id] = new_token
 
-        # iteratively merge the most common pairs to create new tokens
-        merges = {} # (int, int) -> int
-        vocab = {idx: bytes([idx]) for idx in range(256)} # int -> bytes
-        for i in range(num_merges):
-            # count up the number of times every consecutive pair appears
-            stats = get_stats(ids)
-            # find the pair with the highest count
-            pair = max(stats, key=stats.get)
-            # mint a new token: assign it the next available id
-            idx = 256 + i
-            # replace all occurrences of pair in ids with idx
-            ids = merge(ids, pair, idx)
-            # save the merge
-            merges[pair] = idx
-            vocab[idx] = vocab[pair[0]] + vocab[pair[1]]
-            # prints
-            if verbose:
-                print(f"merge {i+1}/{num_merges}: {pair} -> {idx} ({vocab[idx]}) had {stats[pair]} occurrences")
+        # merge
+        pretoken_bytes = merge(pretoken_bytes, pair=maxfreq_pair, new_token=new_token)
 
-        # save class variables
-        self.merges = merges # used in encode()
-        self.vocab = vocab   # used in decode()
+        if verbose:
+            message = (
+                f"merge {i+1}/{num_merges}: {maxfreq_pair} -> {new_token} " + 
+                f"had {maxfreq} occurrences"
+            )
+            print(message)
 
-    def decode(self, ids):
-        # given ids (list of integers), return Python string
-        text_bytes = b"".join(self.vocab[idx] for idx in ids)
-        text = text_bytes.decode("utf-8", errors="replace")
-        return text
+    return vocab, merges
 
-    def encode(self, text):
-        # given a string text, return the token ids
-        text_bytes = text.encode("utf-8") # raw bytes
-        ids = list(text_bytes) # list of integers in range 0..255
-        while len(ids) >= 2:
-            # find the pair with the lowest merge index
-            stats = get_stats(ids)
-            pair = min(stats, key=lambda p: self.merges.get(p, float("inf")))
-            # subtle: if there are no more merges available, the key will
-            # result in an inf for every single pair, and the min will be
-            # just the first pair in the list, arbitrarily
-            # we can detect this terminating case by a membership check
-            if pair not in self.merges:
-                break # nothing else can be merged anymore
-            # otherwise let's merge the best pair (lowest merge index)
-            idx = self.merges[pair]
-            ids = merge(ids, pair, idx)
-        return ids
+
+if __name__ == "__main__":
+    PATH = Path('/Users/anudeep/Desktop/stuff/pytorch-projects/assignment1-basics')
+    vocab, merges = run_train_bpe(
+            PATH / 'data' / 'TaylorSwiftWiki' / 'taylorswift.txt',
+            vocab_size=1000,
+            special_tokens=['<|endoftext|>'],
+            verbose=True,
+    )
