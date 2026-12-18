@@ -5,6 +5,9 @@ __pycache__/
 .vscode
 .DS_Store
 
+# datasets/textcorpus
+data
+
 # C extensions
 *.so
 
