@@ -28,10 +28,10 @@ def run_train_bpe(
     # create vocab dictionary and merges list
     if vocab_size <= 256:
         raise ValueError(f"Initialised {vocab_size=}, has to be greater than 256")
-    num_merges = vocab_size - 256
+    num_merges = vocab_size - 256 - len(special_tokens)
     vocab = {i: bytes([i]) for i in range(256)}
     for i, special_token in enumerate(special_tokens):
-        special_token_id = i + vocab_size
+        special_token_id = i + vocab_size - len(special_tokens)
         vocab[special_token_id] = special_token.encode("utf-8")
     merges = []
 
@@ -64,10 +64,11 @@ def run_train_bpe(
         # deterministic tie-breaks using greatest lexicographical pair
         maxfreq_pair, maxfreq = max(
             pair_counts.items(),
-            key=lambda pair: (pair[1], pair[0])
+            key=lambda pair: (pair[1], pair[0]),
+            default=(None, None),
         )
         if maxfreq_pair is None:
-            break
+            raise RuntimeError(f"No pairs available at merge iteration {i+1}")
 
         # mint a new token
         merges.append(maxfreq_pair)
@@ -76,7 +77,7 @@ def run_train_bpe(
         vocab[new_token_id] = new_token
 
         # merge
-        pretoken_counts = counter.merge(pair=maxfreq_pair, new_token=new_token)
+        counter.merge(pair=maxfreq_pair, new_token=new_token)
 
         if verbose:
             message = (
