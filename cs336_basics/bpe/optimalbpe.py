@@ -1,10 +1,12 @@
 import os
 import regex as re
-from pathlib import Path
 from collections import Counter
 
-from counters import HeapPairCounter
-from chunking import find_chunk_boundaries, parallel_process_chunks
+from cs336_basics.bpe.counters import HeapPairCounter
+from cs336_basics.bpe.chunking import (
+    find_chunk_boundaries,
+    parallel_process_chunks,
+)
 
 
 def run_train_bpe(
@@ -79,15 +81,3 @@ def run_train_bpe(
             print(message)
 
     return vocab, merges
-
-
-if __name__ == "__main__":
-    PATH = Path('/Users/anudeep/Desktop/stuff/pytorch-projects/assignment1-basics')
-    vocab, merges = run_train_bpe(
-            PATH / 'data' / 'TaylorSwiftWiki' / 'taylorswift.txt',
-            vocab_size=1000,
-            special_tokens=['<|endoftext|>'],
-            verbose=True,
-            num_chunks=4,
-            num_workers=2,
-    )

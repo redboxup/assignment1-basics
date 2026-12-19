@@ -1,12 +1,11 @@
 import os
 import regex as re
-from pathlib import Path
 from collections import Counter
 
 
 def get_pair_counts(pretoken_bytes: list[list[bytes]]) -> Counter[tuple[bytes, bytes]]:
     """
-    Function to take as input pretokens and return a pair-counter
+    Computes the frequency of all adjacent token pairs across pretokens.
     """
     pair_counter = Counter()
     for pretoken in pretoken_bytes:
@@ -42,6 +41,9 @@ def run_train_bpe(
         special_tokens: list[str],
         verbose: bool = False,
 ) -> tuple[dict[int, bytes], list[tuple[bytes, bytes]]]:
+    """
+    Minimal Byte-Pair Encoding Algorithm
+    """
 
     # create vocab dictionary and merges list
     if vocab_size <= 256:
@@ -95,13 +97,3 @@ def run_train_bpe(
             print(message)
 
     return vocab, merges
-
-
-if __name__ == "__main__":
-    PATH = Path('/Users/anudeep/Desktop/stuff/pytorch-projects/assignment1-basics')
-    vocab, merges = run_train_bpe(
-            PATH / 'data' / 'TaylorSwiftWiki' / 'taylorswift.txt',
-            vocab_size=1000,
-            special_tokens=['<|endoftext|>'],
-            verbose=True,
-    )

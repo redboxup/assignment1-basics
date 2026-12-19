@@ -1,6 +1,5 @@
 import os
 import regex as re
-from pathlib import Path
 from collections import Counter
 
 
@@ -48,11 +47,7 @@ def run_train_bpe(
         verbose: bool = False,
 ) -> tuple[dict[int, bytes], list[tuple[bytes, bytes]]]:
     """
-    Add frequency compression to the minimal implementation
-    so that it ends up taking less space in memory
-    and while merging we don't have to iterate over the entire
-    text sequence and we only have to iterate over the
-    pair of dictionaries
+    Trains a byte-level BPE tokenizer using pretoken frequency compression.
     """
 
     # create vocab dictionary and merges list
@@ -86,7 +81,7 @@ def run_train_bpe(
         # get adjacent byte-pair counts
         pair_counts = get_pair_counts(pretoken_counts)
 
-        # byte-pair with max pair frequence with
+        # byte-pair with max pair frequency with
         # deterministic tie-breaks using greatest lexicographical pair
         maxfreq_pair, maxfreq = max(
             pair_counts.items(),
@@ -110,13 +105,3 @@ def run_train_bpe(
             print(message)
 
     return vocab, merges
-
-
-if __name__ == "__main__":
-    PATH = Path('/Users/anudeep/Desktop/stuff/pytorch-projects/assignment1-basics')
-    vocab, merges = run_train_bpe(
-            PATH / 'data' / 'TaylorSwiftWiki' / 'taylorswift.txt',
-            vocab_size=1000,
-            special_tokens=['<|endoftext|>'],
-            verbose=True,
-    )
