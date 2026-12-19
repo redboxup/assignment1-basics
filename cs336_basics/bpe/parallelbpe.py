@@ -1,6 +1,5 @@
 import os
 import regex as re
-from pathlib import Path
 from collections import Counter
 
 from cs336_basics.bpe.frequencybpe import get_pair_counts, merge
@@ -19,11 +18,17 @@ def run_train_bpe(
         num_workers: int = 1,
 ) -> tuple[dict[int, bytes], list[tuple[bytes, bytes]]]:
     """
-    Add frequency compression to the minimal implementation
-    so that it ends up taking less space in memory
-    and while merging we don't have to iterate over the entire
-    text sequence and we only have to iterate over the
-    pair of dictionaries
+    Train a byte-level BPE tokenizer using frequency-based pair counting.
+
+    The input corpus is divided into chunks and pretokenised in parallel.
+    Pretoken frequencies are aggregated into a Counter, allowing the
+    training algorithm to maintain a compact representation of the corpus
+    rather than storing the entire token sequence.
+
+    At each merge iteration, adjacent byte-pair frequencies are computed
+    across pretokens. The most frequent pair is selected, with ties broken
+    deterministically using the lexicographically greatest pair. The
+    selected pair is merged and the pretoken frequencies are updated.
     """
 
     # create vocab dictionary and merges list

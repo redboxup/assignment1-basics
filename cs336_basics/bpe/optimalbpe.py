@@ -18,11 +18,21 @@ def run_train_bpe(
         num_workers: int = 1,
 ) -> tuple[dict[int, bytes], list[tuple[bytes, bytes]]]:
     """
-    Add frequency compression to the minimal implementation
-    so that it ends up taking less space in memory
-    and while merging we don't have to iterate over the entire
-    text sequence and we only have to iterate over the
-    pair of dictionaries
+    Train a byte-level BPE tokenizer using incremental pair counting
+    and heap-based maximum-pair retrieval.
+
+    The input corpus is divided into chunks and pretokenised in parallel.
+    Pretoken frequencies are aggregated into a Counter, which is used to
+    initialise a HeapPairCounter.
+
+    At each merge iteration, the most frequent adjacent byte pair is
+    retrieved from a heap. Ties are broken deterministically using the
+    lexicographically greatest pair. The heap uses lazy deletion to
+    discard stale entries when retrieving the maximum-frequency pair.
+
+    After selecting a pair, its occurrences are merged and the affected
+    pair frequencies are updated incrementally, avoiding a complete
+    recomputation of pair frequencies after every merge.
     """
 
     # create vocab dictionary and merges list
