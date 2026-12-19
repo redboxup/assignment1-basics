@@ -103,7 +103,7 @@ class IncrementalPairCounter:
                 i += 1
         return result
 
-    def merge(self, pair: tuple[bytes, bytes], new_token: bytes):
+    def merge(self, pair: tuple[bytes, bytes], new_token: bytes) -> None:
         # Identify affected words
         affected_words = list(self.pair_to_words.get(pair, set()))
 
