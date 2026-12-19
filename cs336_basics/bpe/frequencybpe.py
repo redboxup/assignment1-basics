@@ -68,10 +68,10 @@ def run_train_bpe(
     PAT = r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""
     compiled_pattern = re.compile(PAT)
     pretokens: list[str] = re.findall(compiled_pattern, text)
-    pretoken_bytes: list[tuple[bytes, ...]] = []
-    for word in pretokens:
-        word_bytes = word.encode("utf-8")
-        pretoken_bytes.append(tuple(word_bytes[i:i+1] for i in range(len(word))))
+    pretoken_bytes: list[tuple[bytes, ...]] = [
+            tuple(bytes([b]) for b in word.encode("utf-8"))
+            for word in pretokens
+        ]
 
     # store unique pretoken with frequencies instead of repeatedly storing every ocurrence
     pretoken_counts: Counter[tuple[bytes, ...]] = Counter(pretoken_bytes)
