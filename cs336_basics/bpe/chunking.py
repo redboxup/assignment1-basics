@@ -57,7 +57,7 @@ def process_chunk(
         compiled_pattern: re.Pattern,
         start: int,
         end: int,
-    ) -> Counter[bytes]:
+    ) -> Counter[tuple[bytes]]:
     """Process each chunk of the text-corpus."""
 
     with open(input_path, "rb") as f:
@@ -68,10 +68,10 @@ def process_chunk(
     text = text.replace('<|endoftext|>', "")
 
     pretokens: list[str] = compiled_pattern.findall(text)
-    pretoken_bytes: list[tuple[bytes]] = []
-    for word in pretokens:
-        word_bytes = word.encode("utf-8")
-        pretoken_bytes.append(tuple(word_bytes[i:i+1] for i in range(len(word))))
+    pretoken_bytes: list[tuple[bytes, ...]] = [
+            tuple(bytes([b]) for b in word.encode("utf-8"))
+            for word in pretokens
+        ]
 
     local_counter: Counter[tuple[bytes, ...]] = Counter(pretoken_bytes)
 
