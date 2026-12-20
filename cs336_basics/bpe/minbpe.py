@@ -57,16 +57,28 @@ def run_train_bpe(
 
     # naive method load entire text corpus to memory
     text = open(input_path, "r", encoding="utf-8").read()
-    text = text.replace('<|endoftext|>', "")
 
-    # naive pretokenisation, sequential + everything in memory
-    PAT = r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""
-    compiled_pattern = re.compile(PAT)
-    pretokens: list[str] = re.findall(compiled_pattern, text)
+    # sequential (naive) pretokenisation
+    valid_special_tokens = [token for token in special_tokens if token]
+    if not valid_special_tokens:
+        raise ValueError(
+            "special_tokens must contain at least one non-empty token; "
+            f"got {special_tokens!r}"
+        )
+    segment_pat = "|".join(
+        re.escape(token)
+        for token in sorted(special_tokens, key=len, reverse=True)
+    )
+    pretoken_pat = r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""
+    pretoken_re = re.compile(pretoken_pat)
+
+    segments = re.split(segment_pat, text)
     pretoken_bytes: list[list[bytes]] = []
-    for word in pretokens:
-        word_bytes = word.encode("utf-8")
-        pretoken_bytes.append([word_bytes[i:i+1] for i in range(len(word))])
+    for segment in segments:
+        if not segment:
+            continue
+        for word in pretoken_re.findall(segment):
+            pretoken_bytes.append(list(bytes([b]) for b in word.encode("utf-8")))
 
     # bpe algorithm
     for i in range(num_merges):

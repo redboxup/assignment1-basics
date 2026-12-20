@@ -78,9 +78,12 @@ def process_chunk(
         chunk = f.read(end - start)
 
     text = chunk.decode("utf-8")
+    segments = segment_pattern.split(text)
     local_counter: Counter[tuple[bytes, ...]] = Counter()
 
-    for segment in segment_pattern.findall(text):
+    for segment in segments:
+        if not segment:
+            continue
         for word in pretoken_pattern.findall(segment):
             word_bytes = tuple(bytes([b]) for b in word.encode("utf-8"))
             local_counter[word_bytes] += 1
@@ -90,7 +93,8 @@ def process_chunk(
 
 def parallel_process_chunks(
         input_path: str,
-        compiled_pattern: re.Pattern,
+        pretoken_pattern: re.Pattern,
+        segment_pattern: re.Pattern,
         boundaries: list[int],
         num_workers: int = 4,
     ) -> Counter[bytes]:
@@ -103,7 +107,8 @@ def parallel_process_chunks(
         counters = executor.map(
             process_chunk,
             [input_path] * len(chunks),
-            [compiled_pattern] * len(chunks),
+            [pretoken_pattern] * len(chunks),
+            [segment_pattern] * len(chunks),
             [start for start, _ in chunks],
             [end for _, end in chunks],
         )

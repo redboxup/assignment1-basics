@@ -54,11 +54,20 @@ def run_train_bpe(
         )
 
     # parallelise the pretokenisation propcess
-    PAT = r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""
-    compiled_pattern = re.compile(PAT)
+    segment_pat = "|".join(
+        re.escape(token)
+        for token in sorted(special_tokens, key=len, reverse=True)
+    )
+    segment_re = re.compile(segment_pat)
+    pretoken_pat = (
+        r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}2]+|\s+(?!\S)|\s+"""
+    )
+    pretoken_re = re.compile(pretoken_pat)
+
     pretoken_counts: Counter[tuple[bytes]] = parallel_process_chunks(
         input_path=input_path,
-        compiled_pattern=compiled_pattern,
+        pretoken_pattern = pretoken_re,
+        segment_pattern = segment_re,
         boundaries=boundaries,
         num_workers=num_workers,
     )
