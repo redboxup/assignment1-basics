@@ -80,10 +80,37 @@ def test_bpe_determinism():
     assert results_vocab[minbpe.__name__] == results_vocab[incrementalbpe.__name__]
     assert results_vocab[minbpe.__name__] == results_vocab[optimalbpe.__name__]
 
-# def test_parallel_chunking_deterinism():
-#     # we might need a better .txt file to push the function to its extreme
-#     # ensure reproducibility if num_workers & num_chunks are varied
-#     ...
+@pytest.mark.parametrize(
+        ("num_chunks", "num_workers"),
+        [
+            (4, 2),
+            (10, 2),
+            (16, 4),
+            (64, 4),
+        ],
+)
+def test_parallel_chunking_deterinism(num_chunks, num_workers):
+    # we might need a better .txt file to push the function to its extreme
+    # ensure reproducibility if num_workers & num_chunks are varied
+    corpus_path = ROOTPATH / 'tests' / 'fixtures' / "tinystories_sample_5M.txt"
+    kwargs = dict(
+        vocab_size=1000,
+        special_tokens=["<|endoftext|>"],
+        verbose=False,
+    )
+    expected_vocab, expected_merges = optimalbpe(
+        input_path=corpus_path,
+        num_chunks=1, 
+        num_workers=1,
+        **kwargs,
+    )
 
-# test case for parallelbpe if incase any special-token gets broken in between
+    actual_vocab, actual_merges = optimalbpe(
+        input_path=corpus_path,
+        num_chunks=num_chunks,
+        num_workers=num_workers,
+        **kwargs,
+    )
 
+    assert actual_vocab == expected_vocab
+    assert actual_merges == expected_merges
