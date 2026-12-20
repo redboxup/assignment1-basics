@@ -11,7 +11,7 @@ ROOTPATH = Path(__file__).resolve().parent.parent
 
 def test_minbpe():
     vocab, _ = minbpe(
-        ROOTPATH / 'data' / 'TaylorSwiftWiki' / 'taylorswift.txt',
+        ROOTPATH / 'tests' / 'fixtures' / 'taylorswift.txt',
         vocab_size=1000,
         special_tokens=["<|endoftext|>"],
         verbose=False,
@@ -21,7 +21,7 @@ def test_minbpe():
 
 def test_frequencybpe():
     vocab, _ = frequencybpe(
-        ROOTPATH / 'data' / 'TaylorSwiftWiki' / 'taylorswift.txt',
+        ROOTPATH / 'tests' / 'fixtures' / 'taylorswift.txt',
         vocab_size=1000,
         special_tokens=["<|endoftext|>"],
         verbose=False,
@@ -32,7 +32,7 @@ def test_frequencybpe():
 
 def test_parallelbpe():
     vocab, _ = parallelbpe(
-        ROOTPATH / 'data' / 'TaylorSwiftWiki' / 'taylorswift.txt',
+        ROOTPATH / 'tests' / 'fixtures' / 'taylorswift.txt',
         vocab_size=1000,
         special_tokens=["<|endoftext|>"],
         verbose=False,
@@ -43,7 +43,7 @@ def test_parallelbpe():
 
 def test_incrementalbpe():
     vocab, _ = incrementalbpe(
-        ROOTPATH / 'data' / 'TaylorSwiftWiki' / 'taylorswift.txt',
+        ROOTPATH / 'tests' / 'fixtures' / 'taylorswift.txt',
         vocab_size=1000,
         special_tokens=["<|endoftext|>"],
         verbose=False,
@@ -53,7 +53,7 @@ def test_incrementalbpe():
 
 def test_optimalbpe():
     vocab, _ = optimalbpe(
-        ROOTPATH / 'data' / 'TaylorSwiftWiki' / 'taylorswift.txt',
+        ROOTPATH / 'tests' / 'fixtures' / 'taylorswift.txt',
         vocab_size=1000,
         special_tokens=["<|endoftext|>"],
         verbose=False,
