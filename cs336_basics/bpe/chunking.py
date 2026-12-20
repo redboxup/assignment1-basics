@@ -66,26 +66,24 @@ def find_chunk_boundaries(
 
 def process_chunk(
         input_path: str,
-        compiled_pattern: re.Pattern,
+        pretoken_pattern: re.Pattern,
+        segment_pattern: re.Pattern,
         start: int,
         end: int,
-    ) -> Counter[tuple[bytes]]:
+    ) -> Counter[tuple[bytes, ...]]:
     """Process each chunk of the text-corpus."""
 
     with open(input_path, "rb") as f:
         f.seek(start)
         chunk = f.read(end - start)
 
-    text = chunk.decode("utf-8", errors="ignore")
-    text = text.replace('<|endoftext|>', "")
+    text = chunk.decode("utf-8")
+    local_counter: Counter[tuple[bytes, ...]] = Counter()
 
-    pretokens: list[str] = compiled_pattern.findall(text)
-    pretoken_bytes: list[tuple[bytes, ...]] = [
-            tuple(bytes([b]) for b in word.encode("utf-8"))
-            for word in pretokens
-        ]
-
-    local_counter: Counter[tuple[bytes, ...]] = Counter(pretoken_bytes)
+    for segment in segment_pattern.findall(text):
+        for word in pretoken_pattern.findall(segment):
+            word_bytes = tuple(bytes([b]) for b in word.encode("utf-8"))
+            local_counter[word_bytes] += 1
 
     return local_counter
 
