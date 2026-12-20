@@ -14,7 +14,15 @@ def find_chunk_boundaries(
     Chunk the file into parts that can be counted independently.
     May return fewer chunks if the boundaries end up overlapping.
     """
-    assert isinstance(split_special_token, bytes), "Must represent special token as a bytestring"
+    if not isinstance(split_special_token, bytes):
+        message = (
+            f"The expected type of split_special token is 'bytes'"
+            f"but found '{type(split_special_token)}', instead"
+        )
+        raise TypeError(message)
+
+    if len(split_special_token) == 0:
+        raise ValueError("'split_special_token' cannot be an empty bytes string")
 
     # Get total file size in bytes
     file.seek(0, os.SEEK_END)
@@ -33,6 +41,7 @@ def find_chunk_boundaries(
     for bi in range(1, len(chunk_boundaries) - 1):
         initial_position = chunk_boundaries[bi]
         file.seek(initial_position)  # Start at boundary guess
+        previous_tail = b'' # maintain an overlap for mini-chunks
         while True:
             mini_chunk = file.read(mini_chunk_size)  # Read a mini chunk
 
@@ -41,11 +50,14 @@ def find_chunk_boundaries(
                 chunk_boundaries[bi] = file_size
                 break
 
+            mini_chunk = previous_tail + mini_chunk # add previous overlap
+
             # Find the special token in the mini chunk
             found_at = mini_chunk.find(split_special_token)
             if found_at != -1:
-                chunk_boundaries[bi] = initial_position + found_at
+                chunk_boundaries[bi] = initial_position + found_at - len(previous_tail)
                 break
+            previous_tail = mini_chunk[-(len(split_special_token) - 1):]
             initial_position += mini_chunk_size
 
     # Make sure all boundaries are unique, but might be fewer than desired_num_chunks
