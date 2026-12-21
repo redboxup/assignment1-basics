@@ -67,7 +67,7 @@ def test_bpe_determinism():
 
     for bpe in [minbpe, frequencybpe, parallelbpe, incrementalbpe, optimalbpe]:
         vocab, merges = bpe(
-            ROOTPATH / 'data' / 'TaylorSwiftWiki' / 'taylorswift.txt',
+            ROOTPATH / 'tests' / 'fixtures' / 'taylorswift.txt',
             vocab_size=1000,
             special_tokens=["<|endoftext|>"],
             verbose=False,
@@ -79,6 +79,11 @@ def test_bpe_determinism():
     assert results_vocab[minbpe.__name__] == results_vocab[parallelbpe.__name__]
     assert results_vocab[minbpe.__name__] == results_vocab[incrementalbpe.__name__]
     assert results_vocab[minbpe.__name__] == results_vocab[optimalbpe.__name__]
+
+    assert results_merges[minbpe.__name__] == results_merges[frequencybpe.__name__]
+    assert results_merges[minbpe.__name__] == results_merges[parallelbpe.__name__]
+    assert results_merges[minbpe.__name__] == results_merges[incrementalbpe.__name__]
+    assert results_merges[minbpe.__name__] == results_merges[optimalbpe.__name__]
 
 @pytest.mark.parametrize(
         ("num_chunks", "num_workers"),
@@ -114,3 +119,24 @@ def test_parallel_chunking_deterinism(num_chunks, num_workers):
 
     assert actual_vocab == expected_vocab
     assert actual_merges == expected_merges
+
+def test_find_chunk_boundaries_with_different_mini_chunk_sizes():
+    # Ensure that find_chunk_boundaries produces the same
+    #  boundaries with different mini_chunk_sizes
+    from cs336_basics.bpe.chunking import find_chunk_boundaries
+    corpus_path = ROOTPATH / 'tests' / 'fixtures' / "tinystories_sample_5M.txt"
+    with open(corpus_path, "rb") as f:
+        boundaries_4096 = find_chunk_boundaries(
+            file=f,
+            desired_num_chunks=10,
+            split_special_token=b'<|endoftext|>',
+            mini_chunk_size=4096,
+        )
+        f.seek(0)
+        boundaries_1 = find_chunk_boundaries(
+            file=f,
+            desired_num_chunks=10,
+            split_special_token=b'<|endoftext|>',
+            mini_chunk_size=1,
+        )
+    assert boundaries_4096 == boundaries_1
