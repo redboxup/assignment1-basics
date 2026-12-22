@@ -1,9 +1,16 @@
+import sys
 import math
+import time
+import pickle
+import inspect
 import psutil
 import argparse
+import importlib
 from pathlib import Path
 
-from cs336_basics.bpe.optimalbpe import run_train_bpe
+
+# Implementations selectable with --impl (modules in cs336_basics.bpe)
+IMPLEMENTATIONS = ["minbpe", "frequencybpe", "parallelbpe", "incrementalbpe", "optimalbpe"]
 
 
 # Resource estimation defaults
@@ -41,6 +48,22 @@ def parse_args():
         "filepath",
         type=Path,
         help="Path to the input corpus",
+    )
+    parser.add_argument(
+        "--impl", "-i",
+        choices=IMPLEMENTATIONS,
+        default="optimalbpe",
+        help="BPE implementation to train with",
+    )
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="Print every merge, each line prefixed with seconds since training started",
+    )
+    parser.add_argument(
+        "--output", "-o",
+        type=Path,
+        help="Save the learned vocab and merges to this pickle file",
     )
     parser.add_argument(
         "--estimate", "-e",
@@ -191,6 +214,41 @@ def estimate_resources(filepath: Path) -> tuple[int, int]:
     return num_workers, num_chunks
 
 
+class TimestampedStdout:
+    """Prefix every printed line with seconds elapsed since `start`."""
+
+    def __init__(self, stream, start: float):
+        self.stream = stream
+        self.start = start
+        self.at_line_start = True
+
+    def write(self, text: str) -> int:
+        for piece in text.splitlines(keepends=True):
+            if self.at_line_start:
+                self.stream.write(f"[{time.perf_counter() - self.start:10.3f}s] ")
+            self.stream.write(piece)
+            self.at_line_start = piece.endswith("\n")
+        return len(text)
+
+    def flush(self) -> None:
+        self.stream.flush()
+
+
+def load_run_train_bpe(impl: str):
+    """Import run_train_bpe from the chosen implementation.
+
+    The returned function drops keyword arguments the implementation does not
+    accept (minbpe and frequencybpe have no num_workers/num_chunks).
+    """
+    fn = importlib.import_module(f"cs336_basics.bpe.{impl}").run_train_bpe
+    params = inspect.signature(fn).parameters
+
+    def call(**kwargs):
+        return fn(**{k: v for k, v in kwargs.items() if k in params})
+
+    return call
+
+
 def main():
     args = parse_args()
 
@@ -204,6 +262,7 @@ def main():
     print("BPE TRAINING CONFIGURATION")
     print("=" * 65)
 
+    print(f"Implementation   : {args.impl}")
     print(f"Input file       : {args.filepath}")
     print(f"Vocabulary size  : {args.vocab_size}")
     print(f"Special tokens   : {args.special_tokens}")
@@ -212,18 +271,36 @@ def main():
 
     print("=" * 65 + "\n")
 
+    run_train_bpe = load_run_train_bpe(args.impl)
+
+    start = time.perf_counter()
+    if args.verbose:
+        sys.stdout = TimestampedStdout(sys.stdout, start)
+        print("training started")
+
     vocab, merges = run_train_bpe(
         input_path=args.filepath,
         vocab_size=args.vocab_size,
         special_tokens=args.special_tokens,
-        verbose=True,
+        verbose=args.verbose,
         num_workers=args.num_workers,
         num_chunks=args.num_chunks,
     )
+    elapsed = time.perf_counter() - start
+
+    if isinstance(sys.stdout, TimestampedStdout):
+        sys.stdout = sys.stdout.stream
 
     print("\nBPE training completed!")
     print(f"Vocabulary entries: {len(vocab)}")
     print(f"Merge operations  : {len(merges)}")
+    print(f"Training time (s) : {elapsed:.3f}")
+
+    if args.output is not None:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        with open(args.output, "wb") as f:
+            pickle.dump({"vocab": vocab, "merges": merges}, f)
+        print(f"Saved vocab and merges to {args.output}")
 
 
 if __name__ == "__main__":
